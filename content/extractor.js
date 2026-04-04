@@ -9,6 +9,11 @@
 
 import { Readability } from '@mozilla/readability';
 
+// Config injected by background before this script runs
+const CONFIG = window.__postinoExtractorConfig || {};
+const MAX_CONTENT_LENGTH = CONFIG.MAX_CONTENT_LENGTH || 50000;
+const MIN_IMAGE_SIZE = CONFIG.MIN_IMAGE_SIZE || 100;
+
 (function extractPageContent() {
   try {
     // Clone document so Readability doesn't mutate the live page
@@ -38,12 +43,6 @@ import { Readability } from '@mozilla/readability';
 // HTML → Clean Markdown
 // ──────────────────────────────────────────────
 
-const MAX_CONTENT_LENGTH = 50000; // ~50KB limit
-
-/**
- * Convert Readability's clean HTML to informative markdown.
- * Aggressive cleanup: text only, no JS/CSS/styles.
- */
 function htmlToCleanMarkdown(html) {
   const container = document.createElement('div');
   container.innerHTML = html;
@@ -326,7 +325,7 @@ function isJunkImage(el, src) {
   // Tracking pixels and tiny images
   const width = el.getAttribute('width');
   const height = el.getAttribute('height');
-  if ((width && parseInt(width, 10) < 100) || (height && parseInt(height, 10) < 100)) return true;
+  if ((width && parseInt(width, 10) < MIN_IMAGE_SIZE) || (height && parseInt(height, 10) < MIN_IMAGE_SIZE)) return true;
 
   // Common tracker/icon patterns
   const junkPatterns = [

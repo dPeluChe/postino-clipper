@@ -45,6 +45,12 @@ export const API = {
   },
 };
 
+// ---------- Extraction ----------
+export const EXTRACTION = {
+  MAX_CONTENT_LENGTH: 50000, // ~50KB — adjustable if Postino handles larger payloads
+  MIN_IMAGE_SIZE: 100,       // skip images smaller than 100px (icons, trackers)
+};
+
 // ---------- Clip sources ----------
 export const SOURCES = {
   WEB: 'web',

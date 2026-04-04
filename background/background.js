@@ -8,7 +8,7 @@
  * - All fetch() calls to localhost happen here (bypasses CORS)
  */
 
-import { MESSAGE_ACTIONS, MENU_IDS, ERRORS, ERROR_CODES, SOURCES } from '../shared/constants.js';
+import { MESSAGE_ACTIONS, MENU_IDS, ERRORS, ERROR_CODES, SOURCES, EXTRACTION } from '../shared/constants.js';
 import { checkHealth, ingest } from '../shared/api.js';
 import { getToken, incrementSessionCount, getSessionCount, resetSessionCount, addClipToHistory, getTodayClipHistory, clearClipHistory } from '../shared/storage.js';
 
@@ -190,6 +190,13 @@ async function extractContent(tabId) {
   if (!tabId) return null;
 
   try {
+    // Pass config to the page before running extractor
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (config) => { window.__postinoExtractorConfig = config; },
+      args: [EXTRACTION],
+    });
+
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       files: ['content/extractor.js'],
