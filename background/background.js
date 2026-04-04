@@ -55,13 +55,21 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   let payload;
 
   switch (info.menuItemId) {
-    case MENU_IDS.SAVE_PAGE:
+    case MENU_IDS.SAVE_PAGE: {
+      const extracted = await extractContent(tab.id);
       payload = {
         url: tab.url,
-        title: tab.title,
-        metadata: { source: SOURCES.WEB },
+        title: extracted?.title || tab.title,
+        content: extracted?.content || null,
+        metadata: {
+          source: SOURCES.WEB,
+          byline: extracted?.byline || null,
+          site_name: extracted?.siteName || null,
+          excerpt: extracted?.excerpt || null,
+        },
       };
       break;
+    }
 
     case MENU_IDS.SAVE_SELECTION:
       payload = {
@@ -111,6 +119,9 @@ async function handleMessage(message) {
     case MESSAGE_ACTIONS.SAVE_CLIP:
       return handleSaveClip(payload);
 
+    case MESSAGE_ACTIONS.SAVE_PAGE_WITH_CONTENT:
+      return handleSavePageWithContent(payload);
+
     case MESSAGE_ACTIONS.GET_SESSION_COUNT:
       return { ok: true, count: await getSessionCount() };
 
@@ -154,6 +165,40 @@ async function handleSaveClip(payload) {
   }
 
   return result;
+}
+
+async function handleSavePageWithContent(payload) {
+  const extracted = await extractContent(payload.tabId);
+  return handleSaveClip({
+    url: payload.url,
+    title: extracted?.title || payload.title,
+    content: extracted?.content || null,
+    metadata: {
+      source: SOURCES.WEB,
+      byline: extracted?.byline || null,
+      site_name: extracted?.siteName || null,
+      excerpt: extracted?.excerpt || null,
+    },
+  });
+}
+
+// ──────────────────────────────────────────────
+// Content extraction (injected on demand)
+// ──────────────────────────────────────────────
+
+async function extractContent(tabId) {
+  if (!tabId) return null;
+
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ['content/extractor.js'],
+    });
+    return results?.[0]?.result || null;
+  } catch (err) {
+    console.warn('[Postino] Extraction failed:', err.message);
+    return null;
+  }
 }
 
 function notifyIngestResult(result, tabId) {

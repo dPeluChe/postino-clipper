@@ -14,6 +14,7 @@ export const STORAGE_KEYS = {
 export const MESSAGE_ACTIONS = {
   CHECK_HEALTH: 'checkHealth',
   SAVE_CLIP: 'saveClip',
+  SAVE_PAGE_WITH_CONTENT: 'savePageWithContent',
   SHOW_TOAST: 'showToast',
 
   // Badge & history

@@ -17,6 +17,7 @@ const entryPoints = {
   'background/background': resolve(projectRoot, 'background/background.js'),
   'content/youtube': resolve(projectRoot, 'content/youtube.js'),
   'content/twitter': resolve(projectRoot, 'content/twitter.js'),
+  'content/extractor': resolve(projectRoot, 'content/extractor.js'),
   'popup/popup': resolve(projectRoot, 'popup/popup.js'),
 };
 

@@ -7,7 +7,7 @@
  *   3. Connected — Ready to clip
  */
 
-import { MESSAGE_ACTIONS, ERROR_CODES, SOURCES } from '../shared/constants.js';
+import { MESSAGE_ACTIONS, ERROR_CODES } from '../shared/constants.js';
 import { getToken, saveToken, clearToken, getPort, savePort } from '../shared/storage.js';
 
 // ──────────────────────────────────────────────
@@ -174,10 +174,10 @@ async function handleSavePage() {
     return;
   }
 
-  const result = await sendMessage(MESSAGE_ACTIONS.SAVE_CLIP, {
+  const result = await sendMessage(MESSAGE_ACTIONS.SAVE_PAGE_WITH_CONTENT, {
     url: tab.url,
     title: tab.title,
-    metadata: { source: SOURCES.WEB },
+    tabId: tab.id,
   });
 
   if (result?.ok) {
