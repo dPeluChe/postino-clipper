@@ -1,0 +1,18 @@
+{
+  "name": "postino-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome MV3 extension — clip web content to Postino's local knowledge base",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "lint": "eslint background content popup shared --ext .js",
+    "clean": "rm -rf dist builds",
+    "clean:builds": "rm -rf builds/*.zip"
+  },
+  "devDependencies": {
+    "archiver": "^7.0.1",
+    "esbuild": "^0.24.0",
+    "eslint": "^8.57.1"
+  }
+}

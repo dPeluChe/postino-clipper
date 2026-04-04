@@ -1,0 +1,146 @@
+/* ─── Postino Clipper — Content Script Styles ─── */
+
+/* Save button injected into YouTube / Twitter */
+.postino-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0ea5e9, #0369a1);
+  color: #fff;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+  white-space: nowrap;
+  line-height: 1;
+  z-index: 999;
+}
+
+.postino-save-btn:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+}
+
+.postino-save-btn:active {
+  transform: scale(0.97);
+}
+
+.postino-save-btn .postino-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Saving state */
+.postino-save-btn--saving {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Success flash */
+.postino-save-btn--done {
+  background: #22c55e;
+}
+
+/* ─── Toast notification ─── */
+
+.postino-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: #0ea5e9;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 2147483647;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+.postino-toast--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.postino-toast--error {
+  background: #ef4444;
+}
+
+/* ─── YouTube-specific ─── */
+
+.postino-yt-btn {
+  margin-left: 8px;
+}
+
+/* ─── Twitter/X-specific ─── */
+/* Mimics native Twitter action buttons (Share, Like, etc.) */
+
+.postino-tw-btn {
+  background: transparent;
+  color: rgb(113, 118, 123);
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34.75px;
+  height: 34.75px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.postino-tw-btn:hover {
+  background-color: rgba(14, 165, 233, 0.1);
+  color: #0ea5e9;
+  opacity: 1;
+  transform: none;
+}
+
+.postino-tw-btn:active {
+  transform: none;
+}
+
+.postino-tw-btn .postino-icon {
+  width: 18.75px;
+  height: 18.75px;
+}
+
+/* Adapt to Twitter dark/light mode via inherited color */
+.postino-tw-btn .postino-icon path {
+  fill: currentColor;
+  stroke: none;
+  opacity: 1;
+}
+
+/* Override the generic gradient background */
+.postino-tw-btn.postino-save-btn {
+  background: transparent;
+  font-size: 0;
+  line-height: 0;
+  gap: 0;
+}
+
+.postino-tw-btn.postino-save-btn--done {
+  color: #22c55e;
+  background: transparent;
+}
+
+.postino-tw-btn.postino-save-btn--saving {
+  opacity: 0.4;
+}
+
+/* Hide text labels inside twitter button */
+.postino-tw-btn span {
+  display: none;
+}
