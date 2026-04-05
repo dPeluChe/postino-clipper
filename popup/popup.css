@@ -268,6 +268,11 @@ body {
   color: #991b1b;
 }
 
+.feedback--warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .session-info {
   display: flex;
   align-items: center;
@@ -285,6 +290,28 @@ body {
   padding: 2px 8px;
   border-radius: 10px;
   font-size: 12px;
+}
+
+/* ─── Offline banner ─── */
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.offline-banner .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #d97706;
 }
 
 /* ─── Clip history ─── */
@@ -374,6 +401,11 @@ body {
   color: #2563eb;
 }
 
+.clip-source-badge--github {
+  background: #f3f4f6;
+  color: #1f2328;
+}
+
 .clip-body {
   flex: 1;
   min-width: 0;
@@ -415,6 +447,52 @@ body {
   flex-shrink: 0;
   align-self: flex-start;
   margin-top: 1px;
+}
+
+/* ─── Clip status indicators ─── */
+
+.clip-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.clip-status-dot--sent {
+  background: var(--green-500);
+}
+
+.clip-status-dot--queued {
+  background: #f59e0b;
+}
+
+.clip-status-dot--failed {
+  background: var(--red-500);
+}
+
+.clip-item--failed {
+  background: var(--red-100);
+  border-color: #fecaca;
+}
+
+.btn-retry-clip {
+  padding: 2px 8px;
+  border: 1px solid var(--gray-300);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--gray-600);
+  font-size: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: center;
+  transition: background var(--transition);
+}
+
+.btn-retry-clip:hover {
+  background: var(--gray-100);
+  color: var(--postino-600);
 }
 
 /* ─── Settings ─── */

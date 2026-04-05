@@ -7,7 +7,8 @@ export const STORAGE_KEYS = {
   TOKEN: 'postino_token',
   PORT: 'postino_port',
   SESSION_COUNT: 'postino_session_count',
-  CLIP_HISTORY: 'postino_clip_history',
+  CLIP_QUEUE: 'postino_clip_queue',
+  CLIP_HISTORY: 'postino_clip_history', // legacy — migrated to CLIP_QUEUE on first run
 };
 
 // ---------- Message actions ----------
@@ -17,11 +18,12 @@ export const MESSAGE_ACTIONS = {
   SAVE_PAGE_WITH_CONTENT: 'savePageWithContent',
   SHOW_TOAST: 'showToast',
 
-  // Badge & history
+  // Queue & history
   GET_SESSION_COUNT: 'getSessionCount',
   RESET_SESSION_COUNT: 'resetSessionCount',
   GET_CLIP_HISTORY: 'getClipHistory',
-  CLEAR_CLIP_HISTORY: 'clearClipHistory',
+  FLUSH_QUEUE: 'flushQueue',
+  RETRY_CLIP: 'retryClip',
 };
 
 // ---------- Context menu IDs ----------
@@ -45,6 +47,21 @@ export const API = {
   },
 };
 
+// ---------- Queue ----------
+export const QUEUE = {
+  MAX_SIZE: 100,
+  MAX_ATTEMPTS: 5,
+  ALARM_NAME: 'postino-queue-retry',
+  ALARM_INTERVAL_MINUTES: 2,
+};
+
+// ---------- Clip statuses ----------
+export const CLIP_STATUS = {
+  QUEUED: 'queued',
+  SENT: 'sent',
+  FAILED: 'failed',
+};
+
 // ---------- Extraction ----------
 export const EXTRACTION = {
   MAX_CONTENT_LENGTH: 50000, // ~50KB — adjustable if Postino handles larger payloads
@@ -56,6 +73,7 @@ export const SOURCES = {
   WEB: 'web',
   YOUTUBE: 'youtube',
   TWITTER: 'twitter',
+  GITHUB: 'github',
 };
 
 // ---------- API error codes (returned by api.js) ----------

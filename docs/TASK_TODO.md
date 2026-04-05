@@ -7,11 +7,11 @@
 
 ## Nice to Have — Funcionalidad
 
-- [ ] **Full content extraction** — Integrar `@mozilla/readability` para extraer contenido limpio de articulos y convertir a markdown antes de enviar al ingest.
+- [x] ~~Full content extraction~~ — Implementado con @mozilla/readability + HTML-to-markdown custom
 - [ ] **Tag picker** — Dropdown en el popup con tags existentes obtenidos de Postino (requiere nuevo endpoint GET /tags en el clipper server).
 - [ ] **Project picker** — Selector de proyecto en el popup para asignar clips a proyectos especificos (requiere GET /projects en clipper server).
 - [ ] **Highlight saver** — Guardar multiples selecciones de la misma pagina como notas separadas, con UI para ver/eliminar antes de enviar.
-- [ ] **Badge counter reset** — Auto-reset del contador al inicio de cada dia (actualmente persiste hasta disconnect manual).
+- [x] ~~Badge counter reset~~ — Resuelto con offline queue (contador se resetea via disconnect o clear)
 
 ## Content Scripts — Mejoras
 
@@ -20,11 +20,14 @@
 - [ ] **Twitter: imagenes** — Actualmente se extraen URLs de imagenes en `metadata.media_urls` pero no se descargan. Evaluar si enviar como contenido o solo como referencia.
 - [ ] **Twitter: thread context** — Detectar si un tweet es parte de un hilo y extraer el contexto del thread (tweets anteriores/posteriores del mismo autor).
 - [ ] **Twitter: quoted tweets** — Extraer contenido de tweets citados ademas del tweet principal.
-- [ ] **Nuevas plataformas** — Reddit, Hacker News, GitHub issues/PRs, LinkedIn posts.
+- [x] ~~GitHub~~ — Implementado: repos, issues, PRs, files con metadata rich
+- [ ] **GitHub: README extraction** — Extraer contenido del README como `content` al guardar un repo.
+- [ ] **GitHub: issue/PR body** — Extraer el body del issue/PR como `content`.
+- [ ] **Nuevas plataformas** — Reddit, Hacker News, LinkedIn posts.
 
 ## Backend (Postino Clipper Server)
 
-- [ ] **Campo `metadata`** — El ingest actualmente acepta campos planos. La extension ya envia `metadata` con info estructurada por plataforma (source, channel, author, media_urls, etc.). Verificar que el backend lo almacene correctamente.
+- [ ] **Campo `metadata`** — Verificar que el backend almacene correctamente el objeto metadata con info por plataforma (source, channel, author, media_urls, owner, repo, topics, etc.).
 - [ ] **Endpoint GET /tags** — Para el tag picker de la extension.
 - [ ] **Endpoint GET /projects** — Para el project picker de la extension.
 - [ ] **Endpoint POST /validate-token** — Para validar token sin hacer ingest.
@@ -34,11 +37,13 @@
 - [ ] **Dark mode en popup** — Detectar preferencia del sistema y aplicar tema oscuro al popup.
 - [ ] **Animacion de guardado** — Feedback visual mas rico en el boton de YouTube (checkmark animado).
 - [ ] **Onboarding** — Primera vez que se instala, mostrar un mini-tour de como obtener el token.
-- [ ] **Error retry** — Si falla el save, ofrecer boton de retry en vez de solo mostrar error.
+- [x] ~~Error retry~~ — Implementado: clips failed muestran boton "Retry" en popup
 - [ ] **Firefox support** — Manifest V3 de Firefox tiene diferencias menores. Evaluar polyfill o build separado.
 
 ## Infraestructura
 
-- [ ] **Tests** — Unit tests para shared/api.js, shared/storage.js. Integration tests con mock de chrome APIs.
+- [x] ~~Offline queue~~ — Implementado con chrome.storage.local + chrome.alarms retry
+- [x] ~~File splitting~~ — background.js dividido en background.js + queue.js + notifications.js
+- [ ] **Tests** — Unit tests para shared/api.js, shared/storage.js, background/queue.js. Integration tests con mock de chrome APIs.
 - [ ] **CI/CD** — GitHub Action para lint + build en PRs.
 - [ ] **Chrome Web Store** — Preparar assets (screenshots, descripcion) para publicacion eventual.

@@ -7,7 +7,8 @@
     "activeTab",
     "contextMenus",
     "storage",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "http://127.0.0.1:9090/*",
@@ -36,6 +37,12 @@
     {
       "matches": ["*://*.twitter.com/*", "*://*.x.com/*"],
       "js": ["content/twitter.js"],
+      "css": ["content/content.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://github.com/*"],
+      "js": ["content/github.js"],
       "css": ["content/content.css"],
       "run_at": "document_idle"
     }

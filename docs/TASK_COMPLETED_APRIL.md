@@ -66,5 +66,49 @@
 
 ### Documentacion
 - [x] README.md con setup, arquitectura, estructura, seguridad
+- [x] CLAUDE.md con overview, comandos, arquitectura, reglas de extraccion
 - [x] docs/TASK_COMPLETED_APRIL.md
 - [x] docs/TASK_TODO.md
+
+## 2026-04-05 — Offline queue, file splitting, GitHub provider
+
+### Offline Queue + Unified History
+- [x] Cola local en chrome.storage.local — clips nunca se pierden si Postino esta offline
+- [x] La cola ES el historial: cada entry tiene status (queued/sent/failed)
+- [x] Flush automatico: intenta enviar al guardar, retry via chrome.alarms cada 2 min
+- [x] Lock en storage para evitar doble flush concurrente
+- [x] Clips failed muestran boton "Retry" en popup
+- [x] Banner amarillo "Offline" en popup cuando no hay server pero si token
+- [x] Migracion automatica del historial viejo al nuevo formato de cola
+- [x] Payload se nullea despues de sent para ahorrar espacio en storage
+
+### File Splitting (background.js refactor)
+- [x] background/background.js — entry point, menus, routing (291 → 173 LOC)
+- [x] background/queue.js — enqueueClip, flushQueue, retryClip, alarm scheduling (139 LOC)
+- [x] background/notifications.js — notify, showToastInPage, updateBadgeText (75 LOC)
+
+### Popup UI Updates
+- [x] Nuevo routing: con token + offline = vista connected (queue funciona siempre)
+- [x] Status dots en historial: verde (sent), amarillo (queued), rojo (failed)
+- [x] Boton retry en clips failed
+- [x] Banner offline en connected view
+- [x] Feedback warning (amarillo) para saves offline
+- [x] Badge de fuente para GitHub
+
+### Content Scripts — GitHub
+- [x] Boton "Postino" inyectado en repos (junto a Star/Fork/Watch)
+- [x] Boton en issues y PRs (header actions)
+- [x] Estilo nativo GitHub (outlined, font system, hover gris)
+- [x] Extraccion por tipo de pagina:
+  - Repo: owner, repo, description, language, stars, topics
+  - Issue/PR: owner, repo, number, author, labels
+  - File: owner, repo, file_path
+- [x] Deteccion de SPA navigation (GitHub usa turbo/pjax)
+
+### Readability Content Extraction
+- [x] @mozilla/readability para extraccion limpia de articulos
+- [x] HTML-to-markdown custom: solo texto informativo, cero JS/CSS/styles
+- [x] Links: solo informativos (limpia tracking params utm, fbclid, etc.)
+- [x] Images: solo contenido (skip icons <100px, trackers, base64, SVGs)
+- [x] Limites de extraccion en shared/constants.js (configurable)
+- [x] Inyeccion on-demand via chrome.scripting.executeScript

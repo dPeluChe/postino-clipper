@@ -1,56 +1,43 @@
 /**
  * Postino Clipper — Background Service Worker
  *
- * Responsibilities:
- * - Context menu management (right-click → Save to Postino)
- * - Message routing between popup/content scripts and the API
- * - Badge counter for session saves
- * - All fetch() calls to localhost happen here (bypasses CORS)
+ * Entry point: context menus, message routing, orchestration.
+ * Heavy lifting delegated to queue.js and notifications.js.
  */
 
-import { MESSAGE_ACTIONS, MENU_IDS, ERRORS, ERROR_CODES, SOURCES, EXTRACTION } from '../shared/constants.js';
-import { checkHealth, ingest } from '../shared/api.js';
-import { getToken, incrementSessionCount, getSessionCount, resetSessionCount, addClipToHistory, getTodayClipHistory, clearClipHistory } from '../shared/storage.js';
+import { MESSAGE_ACTIONS, MENU_IDS, ERRORS, ERROR_CODES, SOURCES, CLIP_STATUS, EXTRACTION } from '../shared/constants.js';
+import { checkHealth } from '../shared/api.js';
+import { getToken, incrementSessionCount, getSessionCount, resetSessionCount, getDisplayHistory, migrateClipHistory } from '../shared/storage.js';
+import { enqueueClip, flushQueue, retryClip, scheduleRetryAlarm, handleAlarm } from './queue.js';
+import { notify, updateBadgeText } from './notifications.js';
 
-// ────────────────────────────────────────��─────
-// Badge color (set once at startup)
+// ──────────────────────────────────────────────
+// Startup
 // ──────────────────────────────────────────────
 
 chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9' });
-
-// Restore badge count on startup
 getSessionCount().then(updateBadgeText);
+migrateClipHistory().then(scheduleRetryAlarm);
+
+// ──────────────────────────────────────────────
+// Alarms
+// ──────────────────────────────────────────────
+
+chrome.alarms.onAlarm.addListener(handleAlarm);
 
 // ──────────────────────────────────────────────
 // Context Menus
 // ──────────────────────────────────────────────
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_IDS.SAVE_PAGE,
-    title: 'Save page to Postino',
-    contexts: ['page'],
-  });
-
-  chrome.contextMenus.create({
-    id: MENU_IDS.SAVE_SELECTION,
-    title: 'Save selection to Postino',
-    contexts: ['selection'],
-  });
-
-  chrome.contextMenus.create({
-    id: MENU_IDS.SAVE_LINK,
-    title: 'Save link to Postino',
-    contexts: ['link'],
-  });
+  chrome.contextMenus.create({ id: MENU_IDS.SAVE_PAGE, title: 'Save page to Postino', contexts: ['page'] });
+  chrome.contextMenus.create({ id: MENU_IDS.SAVE_SELECTION, title: 'Save selection to Postino', contexts: ['selection'] });
+  chrome.contextMenus.create({ id: MENU_IDS.SAVE_LINK, title: 'Save link to Postino', contexts: ['link'] });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const token = await getToken();
-  if (!token) {
-    notify(tab.id, ERRORS.NO_TOKEN, 'error');
-    return;
-  }
+  if (!token) { notify(tab.id, ERRORS.NO_TOKEN, 'error'); return; }
 
   let payload;
 
@@ -61,37 +48,21 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         url: tab.url,
         title: extracted?.title || tab.title,
         content: extracted?.content || null,
-        metadata: {
-          source: SOURCES.WEB,
-          byline: extracted?.byline || null,
-          site_name: extracted?.siteName || null,
-          excerpt: extracted?.excerpt || null,
-        },
+        metadata: { source: SOURCES.WEB, byline: extracted?.byline || null, site_name: extracted?.siteName || null, excerpt: extracted?.excerpt || null },
       };
       break;
     }
-
     case MENU_IDS.SAVE_SELECTION:
-      payload = {
-        url: tab.url,
-        title: tab.title,
-        selection: info.selectionText,
-        metadata: { source: SOURCES.WEB },
-      };
+      payload = { url: tab.url, title: tab.title, selection: info.selectionText, metadata: { source: SOURCES.WEB } };
       break;
-
     case MENU_IDS.SAVE_LINK:
-      payload = {
-        url: info.linkUrl,
-        title: info.linkUrl,
-        metadata: { source: SOURCES.WEB, origin_page: tab.url },
-      };
+      payload = { url: info.linkUrl, title: info.linkUrl, metadata: { source: SOURCES.WEB, origin_page: tab.url } };
       break;
   }
 
   if (payload) {
-    const result = await handleSaveClip(payload);
-    notifyIngestResult(result, tab.id);
+    const result = await saveClip(payload);
+    notifyResult(result, tab.id);
   }
 });
 
@@ -101,84 +72,69 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return;
-
-  handleMessage(message)
-    .then(sendResponse)
-    .catch((err) => sendResponse({ ok: false, error: err.message }));
-
+  handleMessage(message).then(sendResponse).catch((err) => sendResponse({ ok: false, error: err.message }));
   return true;
 });
 
-async function handleMessage(message) {
-  const { action, payload } = message;
-
+async function handleMessage({ action, payload }) {
   switch (action) {
     case MESSAGE_ACTIONS.CHECK_HEALTH:
       return checkHealth();
-
     case MESSAGE_ACTIONS.SAVE_CLIP:
-      return handleSaveClip(payload);
-
+      return saveClip(payload);
     case MESSAGE_ACTIONS.SAVE_PAGE_WITH_CONTENT:
-      return handleSavePageWithContent(payload);
-
+      return savePageWithContent(payload);
     case MESSAGE_ACTIONS.GET_SESSION_COUNT:
       return { ok: true, count: await getSessionCount() };
-
     case MESSAGE_ACTIONS.RESET_SESSION_COUNT:
       await resetSessionCount();
       await updateBadgeText(0);
       return { ok: true };
-
     case MESSAGE_ACTIONS.GET_CLIP_HISTORY:
-      return { ok: true, history: await getTodayClipHistory() };
-
-    case MESSAGE_ACTIONS.CLEAR_CLIP_HISTORY:
-      await Promise.all([clearClipHistory(), resetSessionCount()]);
-      await updateBadgeText(0);
+      return { ok: true, history: await getDisplayHistory() };
+    case MESSAGE_ACTIONS.FLUSH_QUEUE:
+      await flushQueue();
       return { ok: true };
-
+    case MESSAGE_ACTIONS.RETRY_CLIP:
+      await retryClip(payload.id);
+      await flushQueue();
+      return { ok: true };
     default:
       return { ok: false, error: `Unknown action: ${action}` };
   }
 }
 
 // ──────────────────────────────────────────────
-// Ingest
+// Save flows
 // ──────────────────────────────────────────────
 
-async function handleSaveClip(payload) {
-  const result = await ingest(payload);
+async function saveClip(payload) {
+  const entry = await enqueueClip(payload);
+  if (!entry) return { ok: false, error: 'Queue full' };
 
-  if (result.ok) {
-    const [count] = await Promise.all([
-      incrementSessionCount(),
-      addClipToHistory({
-        url: payload.url || '',
-        title: payload.title || payload.url || 'Untitled',
-        source: payload.metadata?.source || SOURCES.WEB,
-        selection: payload.selection ? payload.selection.slice(0, 120) : null,
-        savedAt: new Date().toISOString(),
-      }),
-    ]);
+  await flushQueue();
+
+  // Check if it was sent
+  const history = await getDisplayHistory();
+  const updated = history.find((e) => e.id === entry.id);
+
+  if (updated?.status === CLIP_STATUS.SENT) {
+    const count = await incrementSessionCount();
     await updateBadgeText(count);
+    return { ok: true };
   }
 
-  return result;
+  // Still queued — will retry later
+  return { ok: true, queued: true };
 }
 
-async function handleSavePageWithContent(payload) {
+async function savePageWithContent(payload) {
   const extracted = await extractContent(payload.tabId);
-  return handleSaveClip({
+  return saveClip({
     url: payload.url,
     title: extracted?.title || payload.title,
     content: extracted?.content || null,
-    metadata: {
-      source: SOURCES.WEB,
-      byline: extracted?.byline || null,
-      site_name: extracted?.siteName || null,
-      excerpt: extracted?.excerpt || null,
-    },
+    metadata: { source: SOURCES.WEB, byline: extracted?.byline || null, site_name: extracted?.siteName || null, excerpt: extracted?.excerpt || null },
   });
 }
 
@@ -188,19 +144,9 @@ async function handleSavePageWithContent(payload) {
 
 async function extractContent(tabId) {
   if (!tabId) return null;
-
   try {
-    // Pass config to the page before running extractor
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      func: (config) => { window.__postinoExtractorConfig = config; },
-      args: [EXTRACTION],
-    });
-
-    const results = await chrome.scripting.executeScript({
-      target: { tabId },
-      files: ['content/extractor.js'],
-    });
+    await chrome.scripting.executeScript({ target: { tabId }, func: (c) => { window.__postinoExtractorConfig = c; }, args: [EXTRACTION] });
+    const results = await chrome.scripting.executeScript({ target: { tabId }, files: ['content/extractor.js'] });
     return results?.[0]?.result || null;
   } catch (err) {
     console.warn('[Postino] Extraction failed:', err.message);
@@ -208,8 +154,14 @@ async function extractContent(tabId) {
   }
 }
 
-function notifyIngestResult(result, tabId) {
-  if (result.ok) {
+// ──────────────────────────────────────────────
+// Result notifications
+// ──────────────────────────────────────────────
+
+function notifyResult(result, tabId) {
+  if (result.ok && result.queued) {
+    notify(tabId, 'Saved offline — will sync when Postino is back.', 'warning');
+  } else if (result.ok) {
     notify(tabId, 'Saved to Postino!', 'success');
   } else if (result.error === ERROR_CODES.INVALID_TOKEN) {
     notify(tabId, ERRORS.INVALID_TOKEN, 'error');
@@ -218,74 +170,4 @@ function notifyIngestResult(result, tabId) {
   } else {
     notify(tabId, ERRORS.SAVE_FAILED, 'error');
   }
-}
-
-// ──────────────────────────────────────────────
-// Badge
-// ──────────────────────────────────────────────
-
-async function updateBadgeText(count) {
-  await chrome.action.setBadgeText({ text: count > 0 ? String(count) : '' });
-}
-
-// ──────────────────────────────────────────────
-// Notifications (via content script or injection)
-// ──────────────────────────────────────────────
-
-function notify(tabId, message, type = 'success') {
-  if (!tabId) return;
-
-  chrome.tabs.sendMessage(tabId, {
-    action: MESSAGE_ACTIONS.SHOW_TOAST,
-    payload: { message, type },
-  }).catch(() => {
-    chrome.scripting.executeScript({
-      target: { tabId },
-      func: showToastInPage,
-      args: [message, type],
-    }).catch(() => {});
-  });
-}
-
-/**
- * Injected into pages without a content script.
- * Colors must stay in sync with content.css / popup.css --postino-500.
- */
-function showToastInPage(message, type) {
-  const existing = document.getElementById('postino-toast');
-  if (existing) existing.remove();
-
-  const toast = document.createElement('div');
-  toast.id = 'postino-toast';
-  toast.textContent = message;
-  Object.assign(toast.style, {
-    position: 'fixed',
-    bottom: '24px',
-    right: '24px',
-    padding: '12px 20px',
-    borderRadius: '8px',
-    fontSize: '14px',
-    fontFamily: 'Inter, system-ui, sans-serif',
-    fontWeight: '500',
-    color: '#fff',
-    background: type === 'error' ? '#ef4444' : '#0ea5e9',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-    zIndex: '2147483647',
-    opacity: '0',
-    transform: 'translateY(8px)',
-    transition: 'opacity 0.2s, transform 0.2s',
-  });
-
-  document.body.appendChild(toast);
-
-  requestAnimationFrame(() => {
-    toast.style.opacity = '1';
-    toast.style.transform = 'translateY(0)';
-  });
-
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(8px)';
-    setTimeout(() => toast.remove(), 200);
-  }, 3000);
 }

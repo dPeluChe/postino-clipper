@@ -1,13 +1,13 @@
 /**
  * Postino Clipper — Popup UI
  *
- * Three states:
- *   1. Offline  — Postino is not running
- *   2. Pairing  — Postino is running but no token saved
- *   3. Connected — Ready to clip
+ * Views:
+ *   1. Offline  — No token AND Postino not running
+ *   2. Pairing  — Postino running but no token
+ *   3. Connected — Has token (works online AND offline via queue)
  */
 
-import { MESSAGE_ACTIONS, ERROR_CODES } from '../shared/constants.js';
+import { MESSAGE_ACTIONS, ERROR_CODES, CLIP_STATUS } from '../shared/constants.js';
 import { getToken, saveToken, clearToken, getPort, savePort } from '../shared/storage.js';
 
 // ──────────────────────────────────────────────
@@ -21,6 +21,7 @@ const el = {
   viewPairing: $('#view-pairing'),
   viewConnected: $('#view-connected'),
   viewOffline: $('#view-offline'),
+  offlineBanner: $('#offline-banner'),
   tokenInput: $('#token-input'),
   btnToggleToken: $('#btn-toggle-token'),
   btnPair: $('#btn-pair'),
@@ -58,11 +59,7 @@ function bindEvents() {
   el.btnDisconnect.addEventListener('click', handleDisconnect);
   el.btnRetry.addEventListener('click', checkConnectionAndRoute);
   el.btnToggleToken.addEventListener('click', toggleTokenVisibility);
-
-  el.tokenInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') handlePair();
-  });
-
+  el.tokenInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handlePair(); });
   el.portInput.addEventListener('change', async () => {
     await savePort(el.portInput.value);
     await checkConnectionAndRoute();
@@ -76,43 +73,44 @@ function bindEvents() {
 async function checkConnectionAndRoute() {
   const health = await sendMessage(MESSAGE_ACTIONS.CHECK_HEALTH);
   isOnline = health?.ok === true;
-
   updateStatusDot();
 
-  if (!isOnline) {
-    showView('offline');
-    return;
-  }
-
-  // Update port if health came back on a different port
-  if (health.port && health.port !== Number(el.portInput.value)) {
+  if (isOnline && health.port && health.port !== Number(el.portInput.value)) {
     el.portInput.value = health.port;
     await savePort(health.port);
   }
 
   const token = await getToken();
-  if (token) {
-    await Promise.all([loadSessionCount(), loadClipHistory()]);
-    showView('connected');
-  } else {
-    showView('pairing');
+
+  if (!token && !isOnline) {
+    showView('offline');
+    return;
   }
+  if (!token) {
+    showView('pairing');
+    return;
+  }
+
+  // Has token — show connected (queue works offline)
+  el.offlineBanner.hidden = isOnline;
+
+  if (isOnline) {
+    sendMessage(MESSAGE_ACTIONS.FLUSH_QUEUE); // fire & forget
+  }
+
+  await Promise.all([loadSessionCount(), loadClipHistory()]);
+  showView('connected');
 }
 
 function showView(name) {
   el.viewPairing.hidden = name !== 'pairing';
   el.viewConnected.hidden = name !== 'connected';
   el.viewOffline.hidden = name !== 'offline';
-
-  if (name === 'pairing') {
-    setTimeout(() => el.tokenInput.focus(), 50);
-  }
+  if (name === 'pairing') setTimeout(() => el.tokenInput.focus(), 50);
 }
 
 function updateStatusDot() {
-  el.statusDot.className = isOnline
-    ? 'status-dot status-dot--online'
-    : 'status-dot status-dot--offline';
+  el.statusDot.className = isOnline ? 'status-dot status-dot--online' : 'status-dot status-dot--offline';
   el.statusDot.title = isOnline ? 'Connected' : 'Disconnected';
 }
 
@@ -122,24 +120,16 @@ function updateStatusDot() {
 
 async function handlePair() {
   const token = el.tokenInput.value.trim();
-  if (!token) {
-    showPairingError('Please paste your token.');
-    return;
-  }
+  if (!token) { showPairingError('Please paste your token.'); return; }
 
   el.btnPair.disabled = true;
   el.btnPair.textContent = 'Connecting...';
-
   await saveToken(token);
 
-  // Verify token with a test ingest-less health check
-  // (we can't really verify without sending a request,
-  //  but at least confirm Postino is up)
   const health = await sendMessage(MESSAGE_ACTIONS.CHECK_HEALTH);
-
   if (health?.ok) {
     el.pairingError.hidden = true;
-    await loadSessionCount();
+    await Promise.all([loadSessionCount(), loadClipHistory()]);
     showView('connected');
   } else {
     await clearToken();
@@ -156,8 +146,7 @@ function showPairingError(msg) {
 }
 
 function toggleTokenVisibility() {
-  const isPassword = el.tokenInput.type === 'password';
-  el.tokenInput.type = isPassword ? 'text' : 'password';
+  el.tokenInput.type = el.tokenInput.type === 'password' ? 'text' : 'password';
 }
 
 // ──────────────────────────────────────────────
@@ -166,23 +155,15 @@ function toggleTokenVisibility() {
 
 async function handleSavePage() {
   el.btnSavePage.disabled = true;
-
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab) {
-    showFeedback('No active tab found.', 'error');
-    el.btnSavePage.disabled = false;
-    return;
-  }
+  if (!tab) { showFeedback('No active tab found.', 'error'); el.btnSavePage.disabled = false; return; }
 
-  const result = await sendMessage(MESSAGE_ACTIONS.SAVE_PAGE_WITH_CONTENT, {
-    url: tab.url,
-    title: tab.title,
-    tabId: tab.id,
-  });
+  const result = await sendMessage(MESSAGE_ACTIONS.SAVE_PAGE_WITH_CONTENT, { url: tab.url, title: tab.title, tabId: tab.id });
 
-  if (result?.ok) {
+  if (result?.ok && result.queued) {
+    showFeedback('Saved offline — will sync later.', 'warning');
+  } else if (result?.ok) {
     showFeedback('Saved to Postino!', 'success');
-    await Promise.all([loadSessionCount(), loadClipHistory()]);
   } else if (result?.error === ERROR_CODES.NO_TOKEN) {
     showFeedback('No token. Reconnect to Postino.', 'error');
   } else if (result?.error === ERROR_CODES.INVALID_TOKEN) {
@@ -191,6 +172,7 @@ async function handleSavePage() {
     showFeedback('Failed to save. Try again.', 'error');
   }
 
+  await Promise.all([loadSessionCount(), loadClipHistory()]);
   el.btnSavePage.disabled = false;
 }
 
@@ -198,10 +180,7 @@ function showFeedback(msg, type) {
   el.saveFeedback.textContent = msg;
   el.saveFeedback.className = `feedback feedback--${type}`;
   el.saveFeedback.hidden = false;
-
-  setTimeout(() => {
-    el.saveFeedback.hidden = true;
-  }, 3000);
+  setTimeout(() => { el.saveFeedback.hidden = true; }, 3000);
 }
 
 // ──────────────────────────────────────────────
@@ -214,13 +193,14 @@ async function loadSessionCount() {
 }
 
 // ──────────────────────────────────────────────
-// Clip history
+// Clip history (unified queue view)
 // ──────────────────────────────────────────────
 
 const SOURCE_ICONS = {
-  web: { emoji: '🌐', cssClass: 'clip-source-badge--web' },
+  web:     { emoji: '🌐', cssClass: 'clip-source-badge--web' },
   youtube: { emoji: '▶', cssClass: 'clip-source-badge--youtube' },
   twitter: { emoji: '𝕏', cssClass: 'clip-source-badge--twitter' },
+  github:  { emoji: '⌂', cssClass: 'clip-source-badge--github' },
 };
 
 async function loadClipHistory() {
@@ -236,22 +216,28 @@ async function loadClipHistory() {
 
   for (const clip of clips) {
     const item = document.createElement('a');
-    item.className = 'clip-item';
+    item.className = `clip-item${clip.status === CLIP_STATUS.FAILED ? ' clip-item--failed' : ''}`;
     item.href = clip.url;
     item.target = '_blank';
     item.rel = 'noopener';
 
     const src = SOURCE_ICONS[clip.source] || SOURCE_ICONS.web;
-
-    const time = formatTime(clip.savedAt);
+    const time = formatTime(clip.createdAt || clip.savedAt);
     const hostname = getHostname(clip.url);
+    const statusDot = `<span class="clip-status-dot clip-status-dot--${clip.status}" title="${clip.status}"></span>`;
 
     let selectionHtml = '';
     if (clip.selection) {
       selectionHtml = `<span class="clip-selection">"${escapeHtml(clip.selection)}"</span>`;
     }
 
+    let retryHtml = '';
+    if (clip.status === CLIP_STATUS.FAILED) {
+      retryHtml = `<button class="btn-retry-clip" data-clip-id="${clip.id}" title="Retry sending">Retry</button>`;
+    }
+
     item.innerHTML = `
+      ${statusDot}
       <span class="clip-source-badge ${src.cssClass}">${src.emoji}</span>
       <span class="clip-body">
         <span class="clip-title">${escapeHtml(clip.title || 'Untitled')}</span>
@@ -259,27 +245,38 @@ async function loadClipHistory() {
         ${selectionHtml}
       </span>
       <span class="clip-time">${escapeHtml(time)}</span>
+      ${retryHtml}
     `;
+
+    // Handle retry click without navigating
+    const retryBtn = item.querySelector('.btn-retry-clip');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        retryBtn.textContent = '...';
+        retryBtn.disabled = true;
+        await sendMessage(MESSAGE_ACTIONS.RETRY_CLIP, { id: clip.id });
+        await Promise.all([loadSessionCount(), loadClipHistory()]);
+      });
+    }
 
     el.clipHistory.appendChild(item);
   }
 }
 
+// ──────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────
+
 function formatTime(isoString) {
-  try {
-    const date = new Date(isoString);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
+  try { return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+  catch { return ''; }
 }
 
 function getHostname(url) {
-  try {
-    return new URL(url).hostname.replace('www.', '');
-  } catch {
-    return url;
-  }
+  try { return new URL(url).hostname.replace('www.', ''); }
+  catch { return url; }
 }
 
 function escapeHtml(str) {
@@ -297,7 +294,7 @@ async function handleDisconnect() {
 }
 
 // ──────────────────────────────────────────────
-// Messaging helper
+// Messaging
 // ──────────────────────────────────────────────
 
 function sendMessage(action, payload) {
