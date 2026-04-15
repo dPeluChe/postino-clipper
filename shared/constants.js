@@ -24,6 +24,7 @@ export const MESSAGE_ACTIONS = {
   GET_CLIP_HISTORY: 'getClipHistory',
   FLUSH_QUEUE: 'flushQueue',
   RETRY_CLIP: 'retryClip',
+  DELETE_CLIP: 'deleteClip',
 };
 
 // ---------- Context menu IDs ----------
@@ -41,6 +42,7 @@ export const API = {
   ENDPOINTS: {
     HEALTH: '/health',
     INGEST: '/ingest',
+    DELETE: (id) => `/resources/${id}`,
   },
   HEADERS: {
     TOKEN: 'X-Postino-Token',

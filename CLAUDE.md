@@ -24,14 +24,17 @@ npm run clean     # Remove dist/ and builds/
 
 ```
 Extension ──HTTP──► Postino Clipper Server (127.0.0.1:9090)
-                    ├── GET  /health  (no auth)
-                    └── POST /ingest  (X-Postino-Token header)
+                    ├── GET    /health         (no auth)
+                    ├── POST   /ingest         (X-Postino-Token header)
+                    └── DELETE /resources/:id  (X-Postino-Token header, best-effort)
 ```
 
 ### Key flows
-- **Background (service worker)**: Orchestration — context menus, message routing. Delegates to `queue.js` (offline queue + flush) and `notifications.js` (toast + badge).
-- **Offline queue**: Clips always enqueue first (chrome.storage.local), then flush to Postino. If offline, chrome.alarms retries every 2 min. Statuses: `queued` → `sent` | `failed`.
-- **Popup**: Pairing flow, save page, unified clip history with status indicators. Works online and offline (queue handles it).
+- **Background (service worker)**: Orchestration — context menus, message routing. Delegates to `queue.js` (offline queue + flush + delete) and `notifications.js` (toast + badge).
+- **Offline queue**: Clips always enqueue first (chrome.storage.local), then flush to Postino. If offline, chrome.alarms retries every 2 min. Statuses: `queued` → `sent` | `failed`. `resource_id` stored on send for server-side delete.
+- **Delete**: `DELETE_CLIP` action removes locally always; also calls `DELETE /resources/:id` for sent clips with a `resource_id` (best-effort — local delete succeeds even if server delete fails).
+- **Popup**: 3-tab UI (Clips / Queue / Settings). Clips tab shows today's sent clips. Queue tab shows pending/failed with retry & delete. Settings has port, dark mode toggle, disconnect.
+- **Dark mode**: CSS custom properties on `:root`. Follows `prefers-color-scheme` by default; manual override stored in `chrome.storage.local` (`postino_dark_mode`).
 - **Content scripts**: Platform-specific (YouTube, Twitter, GitHub). Inject buttons, extract metadata, send to background via messaging with retry.
 - **Extractor**: Injected on-demand via `chrome.scripting.executeScript` to extract clean article content from any page.
 
@@ -63,6 +66,9 @@ docs/                → Requirements, task tracking
 - **Token in chrome.storage.local** — NEVER sync (security). Only stored on device.
 - **Queue IS the history** — Single array with `status` per entry (queued/sent/failed). No separate history. Migrates legacy `CLIP_HISTORY` automatically on first run.
 - **Single SAVE_CLIP action** — All save flows (page, selection, YouTube, Twitter, GitHub) use the same message action. The payload shape carries the differences.
+- **Delete is best-effort on server** — Local queue removal always succeeds. Server delete is attempted only for sent clips with a stored `resource_id`. A 404 or network error doesn't block the local delete.
+- **Tabs split sent vs pending** — Clips tab = sent today (read-only, deletable). Queue tab = queued + failed (actionable: retry, delete). Keeps the UI clean with clear intent per tab.
+- **Dark mode via CSS vars** — All colors are tokens on `:root`. Theme switch is instant (no re-render). System preference applies by default; user override stored in storage.
 - **Adaptive SVG** — Twitter button uses `currentColor` SVG to match dark/light mode. YouTube uses white SVG on gradient background. GitHub uses outlined style matching native buttons.
 - **On-demand extraction** — Readability script not loaded on every page. Injected only when user saves with content extraction.
 - **Metadata field** — Extension sends `metadata` object with platform-specific enrichment (source, channel, author, media_urls, owner, repo, topics, etc.). Backend stores as-is.

@@ -34,7 +34,9 @@
 
 ## UX & Polish
 
-- [ ] **Dark mode en popup** — Detectar preferencia del sistema y aplicar tema oscuro al popup.
+- [x] ~~Dark mode en popup~~ — Implementado: CSS tokens, sigue sistema por defecto, toggle manual en Settings
+- [x] ~~Tabs UI~~ — Implementado: Clips / Queue / Settings reemplaza el collapse de settings
+- [x] ~~Delete clips~~ — Implementado: boton bote de basura por clip, elimina local + server (best-effort)
 - [ ] **Animacion de guardado** — Feedback visual mas rico en el boton de YouTube (checkmark animado).
 - [ ] **Onboarding** — Primera vez que se instala, mostrar un mini-tour de como obtener el token.
 - [x] ~~Error retry~~ — Implementado: clips failed muestran boton "Retry" en popup

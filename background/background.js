@@ -8,7 +8,7 @@
 import { MESSAGE_ACTIONS, MENU_IDS, ERRORS, ERROR_CODES, SOURCES, CLIP_STATUS, EXTRACTION } from '../shared/constants.js';
 import { checkHealth } from '../shared/api.js';
 import { getToken, incrementSessionCount, getSessionCount, resetSessionCount, getDisplayHistory, migrateClipHistory } from '../shared/storage.js';
-import { enqueueClip, flushQueue, retryClip, scheduleRetryAlarm, handleAlarm } from './queue.js';
+import { enqueueClip, flushQueue, retryClip, deleteClip, scheduleRetryAlarm, handleAlarm } from './queue.js';
 import { notify, updateBadgeText } from './notifications.js';
 
 // ──────────────────────────────────────────────
@@ -98,6 +98,9 @@ async function handleMessage({ action, payload }) {
     case MESSAGE_ACTIONS.RETRY_CLIP:
       await retryClip(payload.id);
       await flushQueue();
+      return { ok: true };
+    case MESSAGE_ACTIONS.DELETE_CLIP:
+      await deleteClip(payload.id);
       return { ok: true };
     default:
       return { ok: false, error: `Unknown action: ${action}` };

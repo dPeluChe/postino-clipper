@@ -112,3 +112,33 @@
 - [x] Images: solo contenido (skip icons <100px, trackers, base64, SVGs)
 - [x] Limites de extraccion en shared/constants.js (configurable)
 - [x] Inyeccion on-demand via chrome.scripting.executeScript
+
+## 2026-04-15 — Delete clips, tabs UI, dark mode (v0.3.0)
+
+### Delete Clips
+- [x] shared/storage.js — removeFromQueue(id)
+- [x] shared/api.js — deleteResource(resourceId) → DELETE /resources/:id (best-effort)
+- [x] shared/constants.js — MESSAGE_ACTIONS.DELETE_CLIP + API.ENDPOINTS.DELETE(id)
+- [x] background/queue.js — deleteClip(id): server delete si sent + resource_id, siempre elimina local
+- [x] background/queue.js — flushQueue ahora guarda resource_id en la entrada al hacer send
+- [x] background/background.js — handler DELETE_CLIP
+- [x] popup: boton bote de basura SVG por clip (aparece en hover, rojo al pasar encima)
+
+### Tabs UI (Clips / Queue / Settings)
+- [x] Tab "Clips" — clips enviados hoy, con contador de sesion en la pestaña
+- [x] Tab "Queue" — clips pendientes (queued) + fallidos (failed), badge naranja con conteo
+- [x] Tab "Settings" — puerto, toggle dark mode, boton disconnect
+- [x] Elimina el collapse `<details>` de settings del diseño anterior
+- [x] renderClipList() reutilizable para ambas listas
+
+### Dark Mode
+- [x] CSS custom properties en :root (--bg, --text-primary, --border, etc.)
+- [x] :root.dark con tokens oscuros (fondo #0f172a, texto #f1f5f9, bordes slate)
+- [x] Media query prefers-color-scheme como default sin override
+- [x] Toggle en Settings guarda postino_dark_mode en chrome.storage.local
+- [x] Tema aplicado en init antes de renderizar (sin flash)
+
+### UX Polish
+- [x] Vista offline rediseñada como banner compacto en footer (icono + texto + Retry inline)
+- [x] Popup width 320px → 340px para las tres pestañas
+- [x] Version bump 0.1.0 → 0.3.0

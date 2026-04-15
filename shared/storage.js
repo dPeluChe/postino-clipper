@@ -132,6 +132,17 @@ export async function getDisplayHistory() {
 }
 
 /**
+ * Remove a single queue entry by id
+ */
+export async function removeFromQueue(id) {
+  const queue = await readQueue();
+  const filtered = queue.filter((e) => e.id !== id);
+  if (filtered.length === queue.length) return false; // not found
+  await writeQueue(filtered);
+  return true;
+}
+
+/**
  * Check if there are any queued items pending send
  */
 export async function hasQueuedItems() {

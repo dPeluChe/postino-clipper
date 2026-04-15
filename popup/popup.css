@@ -228,13 +228,14 @@ body {
 /* ─── Pairing view ─── */
 
 .view#view-pairing {
-  padding: 16px;
+  padding: 12px 16px;
 }
 
 .hint {
   font-size: 12px;
   color: var(--text-muted);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+  line-height: 1.4;
 }
 
 .hint strong {
@@ -710,20 +711,33 @@ body {
 /* ─── Offline view ─── */
 
 .view#view-offline {
-  padding: 16px;
+  padding: 0;
 }
 
-.offline-message {
+.offline-footer-banner {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 16px 0;
-  text-align: center;
+  padding: 9px 14px;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
+  font-size: 12px;
 }
 
-.offline-message p {
-  font-weight: 600;
+.offline-footer-banner .icon {
+  flex-shrink: 0;
+  color: var(--red-500);
+  opacity: 0.7;
+}
+
+.offline-footer-text {
+  flex: 1;
+  font-weight: 500;
   color: var(--text-secondary);
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
 }

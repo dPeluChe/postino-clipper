@@ -67,3 +67,30 @@ export async function ingest(payload) {
     return { ok: false, error: err.message || 'Network error' };
   }
 }
+
+/**
+ * Delete a resource from Postino via DELETE /resources/:id
+ * Returns { ok: true } or { ok: false, error, notFound } — caller always removes locally.
+ */
+export async function deleteResource(resourceId) {
+  const [token, port] = await Promise.all([getToken(), getPort()]);
+  if (!token) return { ok: false, error: ERROR_CODES.NO_TOKEN };
+
+  const url = `${API.BASE(port)}${API.ENDPOINTS.DELETE(resourceId)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: 'DELETE',
+      headers: { [API.HEADERS.TOKEN]: token },
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (res.status === 404) return { ok: false, notFound: true };
+    if (res.status === 401) return { ok: false, error: ERROR_CODES.INVALID_TOKEN };
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Network error' };
+  }
+}

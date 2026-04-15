@@ -7,8 +7,8 @@
  */
 
 import { QUEUE, CLIP_STATUS } from '../shared/constants.js';
-import { checkHealth, ingest } from '../shared/api.js';
-import { addToQueue, getQueueByStatus, updateQueueEntry, hasQueuedItems } from '../shared/storage.js';
+import { checkHealth, ingest, deleteResource } from '../shared/api.js';
+import { addToQueue, getQueueByStatus, updateQueueEntry, removeFromQueue, hasQueuedItems } from '../shared/storage.js';
 
 const FLUSH_LOCK_KEY = 'postino_flush_lock';
 const FLUSH_LOCK_TTL = 30000; // 30s stale lock timeout
@@ -63,6 +63,7 @@ export async function flushQueue() {
           status: CLIP_STATUS.SENT,
           sentAt: new Date().toISOString(),
           payload: null, // free storage space
+          resource_id: result.resource_id || null,
         });
       } else if (result.error === 'invalid_token') {
         await updateQueueEntry(entry.id, {
@@ -83,6 +84,27 @@ export async function flushQueue() {
     await releaseLock();
     await scheduleRetryAlarm();
   }
+}
+
+/**
+ * Delete a clip: remove from server (if sent + has resource_id) and always remove locally.
+ * Server delete failure (404, network) is non-fatal — local removal always succeeds.
+ */
+export async function deleteClip(id) {
+  // Find entry across all statuses (need resource_id for server delete)
+  const allStatuses = [CLIP_STATUS.SENT, CLIP_STATUS.QUEUED, CLIP_STATUS.FAILED];
+  let entry = null;
+  for (const status of allStatuses) {
+    const found = (await getQueueByStatus(status)).find((e) => e.id === id);
+    if (found) { entry = found; break; }
+  }
+
+  // Try server delete only for sent clips with a known resource_id — best-effort
+  if (entry?.status === CLIP_STATUS.SENT && entry.resource_id) {
+    await deleteResource(entry.resource_id);
+  }
+
+  return removeFromQueue(id);
 }
 
 /**
