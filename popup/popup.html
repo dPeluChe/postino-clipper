@@ -47,14 +47,15 @@
 
   <!-- Connected View -->
   <section id="view-connected" class="view" hidden>
-    <div id="offline-banner" class="offline-banner" hidden>
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0119 12.55M5 12.55a10.94 10.94 0 015.17-2.39M10.71 5.05A16 16 0 0122.56 9M1.42 9a15.91 15.91 0 014.7-2.88M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
-      </svg>
-      Offline — clips will sync when Postino is back
-    </div>
 
-    <div class="actions">
+    <!-- Save bar (always visible) -->
+    <div class="save-bar">
+      <div id="offline-banner" class="offline-banner" hidden>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0119 12.55M5 12.55a10.94 10.94 0 015.17-2.39M10.71 5.05A16 16 0 0122.56 9M1.42 9a15.91 15.91 0 014.7-2.88M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+        </svg>
+        Offline — clips will sync when Postino is back
+      </div>
       <button id="btn-save-page" class="btn btn-primary btn-full" type="button">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
@@ -63,31 +64,56 @@
         </svg>
         Save current page
       </button>
+      <div id="save-feedback" class="feedback" hidden></div>
     </div>
 
-    <div id="save-feedback" class="feedback" hidden></div>
-
-    <!-- Today's clips -->
-    <div class="history-section">
-      <div class="history-header">
-        <span class="history-title">Today's clips</span>
+    <!-- Tabs -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn tab-btn--active" data-tab="clips" role="tab" aria-selected="true">
+        Clips
         <span id="session-count" class="session-count">0</span>
-      </div>
+      </button>
+      <button class="tab-btn" data-tab="queue" role="tab" aria-selected="false">
+        Queue
+        <span id="queue-count" class="queue-count" hidden>0</span>
+      </button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">
+        Settings
+      </button>
+    </nav>
+
+    <!-- Tab: Clips (today's sent) -->
+    <div id="tab-clips" class="tab-panel" role="tabpanel">
       <div id="clip-history" class="clip-list">
-        <p class="clip-list-empty">No clips yet today. Right-click on any page or use the button above.</p>
+        <p class="clip-list-empty">No clips sent today. Save a page above or right-click any page.</p>
       </div>
     </div>
 
-    <details class="settings-section">
-      <summary>Settings</summary>
-      <div class="settings-body">
-        <div class="field">
-          <label for="port-input">Port</label>
-          <input id="port-input" type="number" min="1024" max="65535" value="9090" />
-        </div>
-        <button id="btn-disconnect" class="btn btn-ghost btn-full" type="button">Disconnect</button>
+    <!-- Tab: Queue (queued + failed) -->
+    <div id="tab-queue" class="tab-panel" role="tabpanel" hidden>
+      <div id="queue-list" class="clip-list">
+        <p class="clip-list-empty">Nothing pending — all clips sent.</p>
       </div>
-    </details>
+    </div>
+
+    <!-- Tab: Settings -->
+    <div id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+      <div class="settings-body">
+        <div class="settings-row">
+          <label for="port-input" class="settings-label">Server port</label>
+          <input id="port-input" type="number" min="1024" max="65535" value="9090" class="settings-input" />
+        </div>
+        <div class="settings-row settings-row--toggle">
+          <span class="settings-label">Dark mode</span>
+          <label class="toggle" for="dark-mode-toggle">
+            <input id="dark-mode-toggle" type="checkbox" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <button id="btn-disconnect" class="btn btn-ghost btn-full" type="button">Disconnect from Postino</button>
+      </div>
+    </div>
+
   </section>
 
   <!-- Offline View -->
