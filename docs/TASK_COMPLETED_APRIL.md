@@ -142,3 +142,17 @@
 - [x] Vista offline rediseñada como banner compacto en footer (icono + texto + Retry inline)
 - [x] Popup width 320px → 340px para las tres pestañas
 - [x] Version bump 0.1.0 → 0.3.0
+
+## 2026-04-17 — Bugfixes popup & messaging
+
+### Popup: vistas apiladas
+- [x] Fix critico: `[hidden] { display: none !important; }` global en popup.css
+- [x] `.view { display: flex }` y `.offline-banner { display: flex }` ganaban especificidad sobre el atributo `hidden`, rendereando pairing + connected + offline simultaneamente
+- [x] Sintoma: botones "no reaccionaban" porque los clicks caian en la capa superior (offline) en vez del handler real
+
+### Content script: context invalidated
+- [x] `content/shared/messaging.js` — chequeo de `chrome.runtime?.id` antes de enviar
+- [x] Cuando la extension se recarga, `chrome.runtime` queda undefined → TypeError
+- [x] Detecta contexto muerto y falla rapido con toast claro ("Reload this page to reconnect Postino")
+- [x] Evita 3 retries innecesarios + stack trace feo en consola
+- [x] `handleSaveResult` evita duplicar el toast para el caso context_invalidated

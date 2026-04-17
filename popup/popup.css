@@ -166,6 +166,10 @@ body {
 
 /* ─── Views ─── */
 
+[hidden] {
+  display: none !important;
+}
+
 .view {
   display: flex;
   flex-direction: column;
