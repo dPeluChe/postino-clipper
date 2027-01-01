@@ -4,7 +4,8 @@
  * Injected on-demand via chrome.scripting.executeScript.
  * Uses Readability to extract article content, then converts to clean markdown.
  *
- * Returns: { title, content, byline, siteName, excerpt }
+ * Leaves { title, content, byline, siteName, excerpt } in window.__postinoExtracted:
+ * the bundle wraps this file in a function, so executeScript cannot see a return value.
  */
 
 import { Readability } from '@mozilla/readability';
@@ -14,7 +15,7 @@ const CONFIG = window.__postinoExtractorConfig || {};
 const MAX_CONTENT_LENGTH = CONFIG.MAX_CONTENT_LENGTH || 50000;
 const MIN_IMAGE_SIZE = CONFIG.MIN_IMAGE_SIZE || 100;
 
-(function extractPageContent() {
+window.__postinoExtracted = (function extractPageContent() {
   try {
     // Clone document so Readability doesn't mutate the live page
     const doc = document.cloneNode(true);
