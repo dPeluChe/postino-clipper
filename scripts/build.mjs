@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, watch as fsWatch } from 'fs/promises';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { createWriteStream } from 'fs';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -61,7 +61,7 @@ async function createZip() {
   const zipPath = resolve(buildsDir, zipName);
 
   const output = createWriteStream(zipPath);
-  const archive = archiver('zip', { zlib: { level: 9 } });
+  const archive = new ZipArchive({ zlib: { level: 9 } });
 
   output.on('close', () => {
     const mb = (archive.pointer() / 1024 / 1024).toFixed(2);

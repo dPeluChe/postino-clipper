@@ -11,11 +11,16 @@
     "clean:builds": "rm -rf builds/*.zip"
   },
   "devDependencies": {
-    "archiver": "^7.0.1",
-    "esbuild": "^0.24.0",
+    "archiver": "^8.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^8.57.1"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0"
+  },
+  "overrides": {
+    "readdir-glob": {
+      "minimatch": "^11.0.33"
+    }
   }
 }
