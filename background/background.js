@@ -149,7 +149,8 @@ async function extractContent(tabId) {
   if (!tabId) return null;
   try {
     await chrome.scripting.executeScript({ target: { tabId }, func: (c) => { window.__postinoExtractorConfig = c; }, args: [EXTRACTION] });
-    const results = await chrome.scripting.executeScript({ target: { tabId }, files: ['content/extractor.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content/extractor.js'] });
+    const results = await chrome.scripting.executeScript({ target: { tabId }, func: () => window.__postinoExtracted });
     return results?.[0]?.result || null;
   } catch (err) {
     console.warn('[Postino] Extraction failed:', err.message);
